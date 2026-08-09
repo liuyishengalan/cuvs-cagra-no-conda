@@ -6,7 +6,26 @@ downloaded locally; RMM and RAPIDS Logger shared libraries are extracted from wh
 ## Build
 
 ```bash
-# module load cuda/13.2 nccl/2.29.7
+module load cuda/13.2
+module load nccl/2.29.7
+
+command -v nvcc
+nvcc --version
+module list
+
+./scripts/build.sh
+```
+
+RMM and RAPIDS Logger were not provided by the Trillium cluster. `build.sh` downloads their wheels and extracts
+only `librmm.so` and `librapids_logger.so`; Python is not used when running CAGRA.
+
+```bash
+readelf -d build/cagra_test | grep -E 'RPATH|RUNPATH'
+ldd build/cagra_test | grep -E 'not found|cuvs|rmm|rapids_logger|nccl|cusolver'
+```
+
+```bash
+rm -rf build
 ./scripts/build.sh
 ```
 
