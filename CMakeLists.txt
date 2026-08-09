@@ -27,7 +27,9 @@ foreach(cuda_target IN LISTS CUDA_RUNTIME_TARGETS)
   get_target_property(cuda_library "${cuda_target}" IMPORTED_LOCATION)
   if(cuda_library)
     get_filename_component(cuda_library_dir "${cuda_library}" DIRECTORY)
-    list(APPEND RUNTIME_RPATH "${cuda_library_dir}")
+    if(NOT cuda_library_dir MATCHES "(^|/)stubs/?$")
+      list(APPEND RUNTIME_RPATH "${cuda_library_dir}")
+    endif()
   endif()
 endforeach()
 get_filename_component(NCCL_LIBRARY_DIR "${NCCL_LIBRARY}" DIRECTORY)
@@ -46,4 +48,6 @@ target_link_libraries(cagra_test PRIVATE
 # DT_RPATH is inherited while resolving libcuvs_c.so's CUDA dependencies.
 target_link_options(cagra_test PRIVATE "-Wl,--disable-new-dtags")
 set_target_properties(cagra_test PROPERTIES
-  BUILD_RPATH "${RUNTIME_RPATH}")
+  BUILD_WITH_INSTALL_RPATH TRUE
+  INSTALL_RPATH "${RUNTIME_RPATH}"
+  INSTALL_RPATH_USE_LINK_PATH FALSE)
