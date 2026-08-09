@@ -1,12 +1,12 @@
 # cuVS CAGRA without Conda
 
-Minimal CAGRA dataset runner. CUDA, RMM, RAPIDS Logger, and NCCL are provided by the cluster;
-cuVS is downloaded locally under `.deps`.
+Minimal CAGRA dataset runner without Conda. CUDA and NCCL are provided by the cluster. cuVS is
+downloaded locally; RMM and RAPIDS Logger shared libraries are extracted from wheels under `.deps`.
 
 ## Build
 
 ```bash
-# module load cuda nccl rmm 
+# module load cuda/13.2 nccl/2.29.7
 ./scripts/build.sh
 ```
 

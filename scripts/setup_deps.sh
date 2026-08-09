@@ -5,6 +5,8 @@ project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 download_dir="${project_dir}/.deps/downloads"
 cuvs_dir="${project_dir}/.deps/cuvs"
 cuvs_version="26.06.00.182553"
+rmm_version="26.6.0"
+logger_version="0.3.0"
 dlpack_commit="365b823cedb281cd0240ca601aba9b78771f91a3"
 
 [[ "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]] || {
@@ -34,7 +36,9 @@ if ! echo "${sha256}  ${archive}" | sha256sum --check --status 2>/dev/null; then
   echo "${sha256}  ${archive}" | sha256sum --check
 fi
 
-if [[ ! -f "${marker}" || "$(<"${marker}" 2>/dev/null || true)" != "${expected}" ]]; then
+installed=""
+[[ -f "${marker}" ]] && installed="$(<"${marker}")"
+if [[ "${installed}" != "${expected}" ]]; then
   rm -rf "${cuvs_dir}"
   mkdir -p "${cuvs_dir}/include/dlpack"
   tar -xJf "${archive}" -C "${cuvs_dir}" --strip-components=1
@@ -43,4 +47,35 @@ if [[ ! -f "${marker}" || "$(<"${marker}" 2>/dev/null || true)" != "${expected}"
   printf '%s\n' "${expected}" > "${marker}"
 fi
 
-echo "cuVS ${expected} ready; using cluster RMM, RAPIDS Logger, and NCCL."
+python="$(command -v python3 || true)"
+[[ -n "${python}" ]] || { echo "python3 is required to download RMM wheels." >&2; exit 1; }
+"${python}" -m pip --version >/dev/null 2>&1 || {
+  echo "python3 pip is required to download RMM wheels." >&2
+  exit 1
+}
+
+download_wheel() {
+  local package="$1" pattern="$2"
+  if ! compgen -G "${download_dir}/${pattern}" >/dev/null; then
+    "${python}" -m pip download --no-deps --disable-pip-version-check \
+      --dest "${download_dir}" --extra-index-url https://pypi.nvidia.com "${package}"
+  fi
+}
+
+download_wheel "librmm-cu${cuda_major}==${rmm_version}" \
+               "librmm_cu${cuda_major}-${rmm_version}-*.whl"
+download_wheel "rapids-logger==${logger_version}" \
+               "rapids_logger-${logger_version}-*.whl"
+
+wheel_dir="${project_dir}/.deps/wheels"
+rm -rf "${wheel_dir}"
+mkdir -p "${wheel_dir}"
+for wheel in \
+  "${download_dir}"/librmm_cu"${cuda_major}"-"${rmm_version}"-*.whl \
+  "${download_dir}"/rapids_logger-"${logger_version}"-*.whl; do
+  "${python}" -m zipfile -e "${wheel}" "${wheel_dir}"
+done
+cp -a "${wheel_dir}/librmm/lib64/librmm.so" "${cuvs_dir}/lib/"
+cp -a "${wheel_dir}/rapids_logger/lib64/librapids_logger.so" "${cuvs_dir}/lib/"
+
+echo "cuVS ${expected}, RMM, and RAPIDS Logger ready; NCCL is provided by the cluster."
